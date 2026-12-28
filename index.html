@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Online Cafe A-to-Z Manager</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+    body { max-width: 850px; margin: 15px auto; padding: 12px; background: #eef2f5; color: #222; }
+    h2 { text-align: center; color: #1a252f; margin: 5px 0 15px; }
+    
+    /* Dashboard Summary Cards */
+    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 18px; }
+    .stat-box { background: white; padding: 14px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); text-align: center; border-top: 4px solid #3498db; }
+    .stat-box.sale { border-top-color: #27ae60; }
+    .stat-box.buy { border-top-color: #e74c3c; }
+    .stat-box.due { border-top-color: #f39c12; }
+    .stat-box.profit { border-top-color: #8e44ad; }
+    .stat-box h4 { margin: 0; font-size: 13px; color: #666; }
+    .stat-box p { margin: 6px 0 0; font-size: 20px; font-weight: bold; }
+
+    /* Entry Form */
+    .card { background: white; padding: 18px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); margin-bottom: 18px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 500px) { .row { grid-template-columns: 1fr; } }
+    input, select, button { width: 100%; padding: 10px; margin: 6px 0; border-radius: 5px; border: 1px solid #ccc; font-size: 14px; }
+    .btn-save { background: #27ae60; color: white; border: none; font-weight: bold; font-size: 15px; cursor: pointer; }
+    .btn-save:hover { background: #219150; }
+    .btn-export { background: #2980b9; color: white; border: none; font-weight: bold; cursor: pointer; }
+    
+    /* Search & Table */
+    .search-bar { margin-bottom: 10px; background: white; border: 1px solid #bbb; }
+    .table-wrap { overflow-x: auto; background: white; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); }
+    table { width: 100%; border-collapse: collapse; min-width: 650px; }
+    th, td { border-bottom: 1px solid #eee; padding: 10px 8px; text-align: left; font-size: 13px; }
+    th { background: #2c3e50; color: white; }
+    .badge { padding: 3px 7px; border-radius: 4px; font-size: 11px; font-weight: bold; color: white; }
+    .bg-sale { background: #27ae60; }
+    .bg-buy { background: #e74c3c; }
+    .bg-paid { background: #2980b9; }
+    .bg-due { background: #f39c12; }
+    .btn-del { background: #c0392b; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; width: auto; font-size: 12px; }
+    .btn-clear { background: #27ae60; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; width: auto; font-size: 11px; margin-right: 4px; }
+  </style>
+</head>
+<body>
+
+  <h2>Online Cafe & CSC Manager</h2>
+
+  <!-- Live Calculation Dashboard -->
+  <div class="summary">
+    <div class="stat-box sale"><h4>Total Sale / Income</h4><p id="totalSale">₹0</p></div>
+    <div class="stat-box buy"><h4>Total Buy / Expense</h4><p id="totalBuy">₹0</p></div>
+    <div class="stat-box profit"><h4>Net Profit (Cash)</h4><p id="netProfit">₹0</p></div>
+    <div class="stat-box due"><h4>Customer Udhar (Due)</h4><p id="totalDue">₹0</p></div>
+  </div>
+
+  <!-- Entry Form -->
+  <div class="card">
+    <div class="row">
+      <select id="type">
+        <option value="Sale">Sale / Service Income (+)</option>
+        <option value="Buy">Buy / Shop Expense (-)</option>
+      </select>
+      <input type="date" id="date">
+    </div>
+
+    <div class="row">
+      <input type="text" id="item" placeholder="Service / Item (e.g., PAN, Print, Paper Rim)" list="cafeServices">
+      <datalist id="cafeServices">
+        <option value="Online Form Fill-up">
+        <option value="Printout / Xerox">
+        <option value="PAN Card / Aadhar Update">
+        <option value="Passport Size Photo">
+        <option value="Money Transfer / AEPS">
+        <option value="Lamination / Scan">
+        <option value="A4 Paper Rim Purchase">
+        <option value="Printer Ink / Toner">
+        <option value="Internet / Electricity Bill">
+      </datalist>
+      <input type="text" id="customer" placeholder="Customer / Supplier Name & Mobile">
+    </div>
+
+    <div class="row">
+      <input type="number" id="amount" placeholder="Total Amount (₹)">
+      <select id="status">
+        <option value="Paid">Paid (Cash / UPI)</option>
+        <option value="Due">Pending / Udhar</option>
+      </select>
+    </div>
+
+    <input type="text" id="note" placeholder="Extra Note (e.g., Application No, UPI Ref, Qty)">
+    <button class="btn-save" onclick="addRecord()">Save Entry</button>
+    <button class="btn-export" onclick="downloadCSV()">Download Full Excel / CSV Report</button>
+  </div>
+
+  <!-- Search & Records Table -->
+  <input type="text" id="search" class="search-bar" onkeyup="renderTable()" placeholder="Search by Customer, Service, Date, or Status...">
+  
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Type</th>
+          <th>Service / Item</th>
+          <th>Name / Mobile</th>
+          <th>Amount</th>
+          <th>Status</th>
+          <th>Note</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    document.getElementById('date').valueAsDate = new Date();
+    let records = JSON.parse(localStorage.getItem('online_cafe_data')) || [];
+
+    function saveAndRender() {
+      localStorage.setItem('online_cafe_data', JSON.stringify(records));
+      renderTable();
+    }
+
+    function addRecord() {
+      const type = document.getElementById('type').value;
+      const date = document.getElementById('date').value;
+      const item = document.getElementById('item').value.trim();
+      const customer = document.getElementById('customer').value.trim() || 'Walk-in';
+      const amount = parseFloat(document.getElementById('amount').value);
+      const status = document.getElementById('status').value;
+      const note = document.getElementById('note').value.trim();
+
+      if (!item || isNaN(amount) || amount <= 0) {
+        return alert("Please enter valid Service/Item name and Amount.");
+      }
+
+      records.unshift({ id: Date.now(), date, type, item, customer, amount, status, note });
+      saveAndRender();
+
+      document.getElementById('item').value = '';
+      document.getElementById('customer').value = '';
+      document.getElementById('amount').value = '';
+      document.getElementById('note').value = '';
+    }
+
+    function markPaid(id) {
+      const rec = records.find(r => r.id === id);
+      if (rec) { rec.status = 'Paid'; saveAndRender(); }
+    }
+
+    function deleteRecord(id) {
+      if (confirm("Delete this entry?")) {
+        records = records.filter(r => r.id !== id);
+        saveAndRender();
+      }
+    }
+
+    function renderTable() {
+      const query = document.getElementById('search').value.toLowerCase();
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = '';
+
+      let sale = 0, buy = 0, due = 0;
+
+      records.forEach(r => {
+        if (r.type === 'Sale' && r.status === 'Paid') sale += r.amount;
+        if (r.type === 'Sale' && r.status === 'Due') due += r.amount;
+        if (r.type === 'Buy') buy += r.amount;
+
+        const match = `${r.date} ${r.type} ${r.item} ${r.customer} ${r.status} ${r.note}`.toLowerCase();
+        if (match.includes(query)) {
+          tbody.innerHTML += `<tr>
+            <td>${r.date}</td>
+            <td><span class="badge ${r.type === 'Sale' ? 'bg-sale' : 'bg-buy'}">${r.type}</span></td>
+            <td><strong>${r.item}</strong></td>
+            <td>${r.customer}</td>
+            <td>₹${r.amount}</td>
+            <td><span class="badge ${r.status === 'Paid' ? 'bg-paid' : 'bg-due'}">${r.status}</span></td>
+            <td>${r.note || '-'}</td>
+            <td>
+              ${r.status === 'Due' ? `<button class="btn-clear" onclick="markPaid(${r.id})">Mark Paid</button>` : ''}
+              <button class="btn-del" onclick="deleteRecord(${r.id})">X</button>
+            </td>
+          </tr>`;
+        }
+      });
+
+      document.getElementById('totalSale').innerText = '₹' + sale;
+      document.getElementById('totalBuy').innerText = '₹' + buy;
+      document.getElementById('netProfit').innerText = '₹' + (sale - buy);
+      document.getElementById('totalDue').innerText = '₹' + due;
+    }
+
+    function downloadCSV() {
+      if (records.length === 0) return alert("No entries to export.");
+      let csv = "Date,Type,Service/Item,Customer/Supplier,Amount,Status,Note\n";
+      records.forEach(r => {
+        csv += `"${r.date}","${r.type}","${r.item}","${r.customer}",${r.amount},"${r.status}","${r.note}"\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Online_Cafe_AtoZ_Report.csv';
+      a.click();
+    }
+
+    renderTable();
+  </script>
+</body>
+</html>
